@@ -1,0 +1,511 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile containing account identity, role, email, and moderation status.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth user UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254,
+          "description": "Verified Google email address (PII, accessible only to owner and admin)."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Chosen public display username."
+        },
+        "studioName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Optional developer studio or publisher name."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional short user or developer bio."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Privileged system role; cannot be self-elevated."
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["user", "developer", "admin"],
+          "description": "Selected workspace account view."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account moderation status controlled by admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last account update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "username",
+        "studioName",
+        "bio",
+        "role",
+        "accountType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "StoreApp": {
+      "title": "StoreApp",
+      "description": "Public-safe Android APK app listing and submission record (contains no PII).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "packageName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "releaseNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Apps", "Games", "Productivity", "Tools", "Creative", "Education", "Social"]
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "minAndroid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "sizeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "APK file size in bytes (0 to 500000000)."
+        },
+        "apkUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "apkFileName": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "iconType": {
+          "type": "string",
+          "enum": ["preset", "url"]
+        },
+        "iconPreset": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "iconColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "iconUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "bannerUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "developerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "developerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "isOfficial": {
+          "type": "boolean"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "downloadCount": {
+          "type": "integer"
+        },
+        "ratingSum": {
+          "type": "integer"
+        },
+        "ratingCount": {
+          "type": "integer"
+        },
+        "reviewNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "reviewedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "emailNotified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "packageName",
+        "tagline",
+        "description",
+        "releaseNotes",
+        "category",
+        "version",
+        "minAndroid",
+        "sizeLabel",
+        "sizeBytes",
+        "apkUrl",
+        "apkFileName",
+        "iconType",
+        "iconPreset",
+        "iconColor",
+        "iconUrl",
+        "bannerUrl",
+        "developerId",
+        "developerName",
+        "status",
+        "isOfficial",
+        "featured",
+        "downloadCount",
+        "ratingSum",
+        "ratingCount",
+        "reviewNote",
+        "reviewedBy",
+        "emailNotified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "User rating and comment for an approved app (keyed by reviewer UID).",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "rating": {
+          "type": "integer",
+          "description": "Integer rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "userId", "username", "rating", "comment", "createdAt", "updatedAt"]
+    },
+    "DownloadReceipt": {
+      "title": "DownloadReceipt",
+      "description": "Per-user download history entry for an approved app.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "sizeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "iconType": {
+          "type": "string",
+          "enum": ["preset", "url"]
+        },
+        "iconPreset": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "iconColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "iconUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "apkUrl": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "apkFileName": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "downloadTimes": {
+          "type": "integer"
+        },
+        "firstDownloadedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastDownloadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "appId",
+        "appName",
+        "version",
+        "sizeLabel",
+        "category",
+        "iconType",
+        "iconPreset",
+        "iconColor",
+        "iconUrl",
+        "apkUrl",
+        "apkFileName",
+        "downloadTimes",
+        "firstDownloadedAt",
+        "lastDownloadedAt"
+      ]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Immutable admin-only audit entry for approval or rejection Gmail messages.",
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "recipientEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 254
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["approved", "rejected"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "failed"]
+        },
+        "sentBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appId", "appName", "recipientEmail", "subject", "decision", "status", "sentBy", "createdAt"]
+    },
+    "SeedSentinel": {
+      "title": "SeedSentinel",
+      "description": "Single-use sentinel document guarding admin optional sample catalog seeding.",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seededBy", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles with PII isolation."
+    },
+    "/users/{userId}/downloads/{appId}": {
+      "schema": { "$ref": "#/entities/DownloadReceipt" },
+      "description": "Private per-user download receipt history."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin UID registry."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/StoreApp" },
+      "description": "App store listings and developer submissions (public-safe, no PII)."
+    },
+    "/apps/{appId}/reviews/{reviewUserId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "Ratings and written reviews on approved apps, one per user."
+    },
+    "/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Immutable admin-only Gmail notification audit trail."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/SeedSentinel" },
+      "description": "Store metadata sentinel documents (e.g. seed)."
+    }
+  }
+}

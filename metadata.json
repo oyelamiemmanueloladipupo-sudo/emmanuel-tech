@@ -1,0 +1,8 @@
+{
+  "name": "Emmanuel Tech",
+  "description": "Discover and download reviewed Android APK apps on Emmanuel Tech, submit apps as a developer, and manage approvals with Gmail notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

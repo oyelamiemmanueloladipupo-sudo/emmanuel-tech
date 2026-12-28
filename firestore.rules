@@ -1,0 +1,499 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isSafeApkUrl(url) {
+      return isStr(url, 5, 500) && (
+        url.matches('^https://.*') ||
+        url.matches('^/api/apks/[0-9a-f\\-]+$') ||
+        url.matches('^/api/sample-apk/[a-z0-9\\-]+$')
+      );
+    }
+
+    function isSafeOptionalMediaUrl(url) {
+      return url is string && (
+        url.size() == 0 ||
+        (url.size() <= 500 && (
+          url.matches('^https://.*') ||
+          url.matches('^/api/icons/[0-9a-f\\-]+\\.(png|jpg|webp)$') ||
+          url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+        ))
+      );
+    }
+
+    function isBootstrapAdmin() {
+      return isVerified() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'jacknicolas293@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveUser() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isActiveDeveloper() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountType in ['developer', 'admin'];
+    }
+
+    // --- Entity Validation Blueprints (verbatim from firebase-blueprint.json) ---
+    function isValidUser(data, userId) {
+      let keys = ['uid', 'email', 'username', 'studioName', 'bio', 'role', 'accountType', 'status', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isStr(data.email, 5, 254) &&
+        isStr(data.username, 2, 40) &&
+        isStr(data.studioName, 0, 60) &&
+        isStr(data.bio, 0, 300) &&
+        data.role in ['user', 'admin'] &&
+        data.accountType in ['user', 'developer', 'admin'] &&
+        data.status in ['active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      let keys = ['uid', 'email', 'grantedAt'];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        data.uid == userId &&
+        isValidId(data.uid) &&
+        isStr(data.email, 5, 254) &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidApp(data) {
+      let keys = [
+        'id', 'name', 'packageName', 'tagline', 'description', 'releaseNotes',
+        'category', 'version', 'minAndroid', 'sizeLabel', 'sizeBytes',
+        'apkUrl', 'apkFileName', 'iconType', 'iconPreset', 'iconColor',
+        'iconUrl', 'bannerUrl', 'developerId', 'developerName',
+        'status', 'isOfficial', 'featured',
+        'downloadCount', 'ratingSum', 'ratingCount',
+        'reviewNote', 'reviewedBy', 'emailNotified',
+        'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        isValidId(data.id) &&
+        isStr(data.name, 2, 80) &&
+        isStr(data.packageName, 3, 120) &&
+        data.packageName.matches('^[a-zA-Z0-9._\\-]+$') &&
+        isStr(data.tagline, 4, 160) &&
+        isStr(data.description, 10, 4000) &&
+        isStr(data.releaseNotes, 0, 1500) &&
+        data.category in ['Apps', 'Games', 'Productivity', 'Tools', 'Creative', 'Education', 'Social'] &&
+        isStr(data.version, 1, 32) &&
+        isStr(data.minAndroid, 1, 32) &&
+        isStr(data.sizeLabel, 1, 32) &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000000 &&
+        isSafeApkUrl(data.apkUrl) &&
+        isStr(data.apkFileName, 4, 160) &&
+        data.iconType in ['preset', 'url'] &&
+        isStr(data.iconPreset, 1, 40) &&
+        isStr(data.iconColor, 1, 30) &&
+        isSafeOptionalMediaUrl(data.iconUrl) &&
+        isSafeOptionalMediaUrl(data.bannerUrl) &&
+        isValidId(data.developerId) &&
+        isStr(data.developerName, 2, 80) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.isOfficial is bool &&
+        data.featured is bool &&
+        data.downloadCount is int && data.downloadCount >= 0 &&
+        data.ratingSum is int && data.ratingSum >= 0 &&
+        data.ratingCount is int && data.ratingCount >= 0 &&
+        data.ratingSum <= data.ratingCount * 5 &&
+        isStr(data.reviewNote, 0, 1000) &&
+        isStr(data.reviewedBy, 0, 128) &&
+        data.emailNotified is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReview(data, appId, reviewUserId) {
+      let keys = ['appId', 'userId', 'username', 'rating', 'comment', 'createdAt', 'updatedAt'];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        data.appId == appId &&
+        data.userId == reviewUserId &&
+        isValidId(data.appId) &&
+        isValidId(data.userId) &&
+        isStr(data.username, 2, 40) &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        isStr(data.comment, 2, 600) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDownload(data, appId) {
+      let keys = [
+        'appId', 'appName', 'version', 'sizeLabel', 'category',
+        'iconType', 'iconPreset', 'iconColor', 'iconUrl',
+        'apkUrl', 'apkFileName', 'downloadTimes',
+        'firstDownloadedAt', 'lastDownloadedAt'
+      ];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        data.appId == appId &&
+        isValidId(data.appId) &&
+        isStr(data.appName, 2, 80) &&
+        isStr(data.version, 1, 32) &&
+        isStr(data.sizeLabel, 1, 32) &&
+        isStr(data.category, 1, 40) &&
+        data.iconType in ['preset', 'url'] &&
+        isStr(data.iconPreset, 1, 40) &&
+        isStr(data.iconColor, 1, 30) &&
+        isSafeOptionalMediaUrl(data.iconUrl) &&
+        isSafeApkUrl(data.apkUrl) &&
+        isStr(data.apkFileName, 4, 160) &&
+        data.downloadTimes is int && data.downloadTimes >= 1 &&
+        data.firstDownloadedAt is timestamp &&
+        data.lastDownloadedAt is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      let keys = ['appId', 'appName', 'recipientEmail', 'subject', 'decision', 'status', 'sentBy', 'createdAt'];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        isValidId(data.appId) &&
+        isStr(data.appName, 2, 80) &&
+        isStr(data.recipientEmail, 5, 254) &&
+        isStr(data.subject, 2, 200) &&
+        data.decision in ['approved', 'rejected'] &&
+        data.status in ['sent', 'failed'] &&
+        isValidId(data.sentBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSeedSentinel(data) {
+      let keys = ['seededBy', 'seededAt'];
+      return data.keys().hasAll(keys) &&
+        data.keys().hasOnly(keys) &&
+        isValidId(data.seededBy) &&
+        data.seededAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (PII isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && existing().uid is string;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isBootstrapAdmin() && incoming().role == 'admin' && incoming().accountType == 'admin') ||
+          (!isBootstrapAdmin() && incoming().role == 'user' && incoming().accountType in ['user', 'developer'])
+        );
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUser(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action: Admin account control
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['accountType', 'status', 'updatedAt']) &&
+            incoming().role == existing().role &&
+            (existing().email.lower() != 'jacknicolas293@gmail.com' || (incoming().status == 'active' && incoming().accountType == 'admin')) &&
+            (incoming().accountType in ['user', 'developer'] || existing().accountType == 'admin')
+          ) ||
+          // Action: Owner profile edit
+          (isOwner(userId) &&
+            existing().status == 'active' &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['username', 'studioName', 'bio', 'accountType', 'updatedAt']) &&
+            (incoming().accountType in ['user', 'developer'] || (existing().accountType == 'admin' && incoming().accountType == 'admin'))
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId) && existing().email.lower() != 'jacknicolas293@gmail.com';
+
+      // Subcollection: /users/{userId}/downloads/{appId}
+      match /downloads/{appId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(appId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isOwner(userId) && existing().appId is string;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(appId) &&
+          isOwner(userId) &&
+          isValidDownload(incoming(), appId) &&
+          incoming().downloadTimes == 1 &&
+          incoming().firstDownloadedAt == request.time &&
+          incoming().lastDownloadedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.status == 'active' &&
+          exists(/databases/$(database)/documents/apps/$(appId));
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(appId) &&
+          isOwner(userId) &&
+          isValidDownload(incoming(), appId) &&
+          incoming().firstDownloadedAt == existing().firstDownloadedAt &&
+          incoming().lastDownloadedAt == request.time &&
+          incoming().downloadTimes == existing().downloadTimes + 1 &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appName', 'version', 'sizeLabel', 'category',
+            'iconType', 'iconPreset', 'iconColor', 'iconUrl',
+            'apkUrl', 'apkFileName', 'downloadTimes', 'lastDownloadedAt'
+          ]) &&
+          exists(/databases/$(database)/documents/users/$(userId)) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.status == 'active';
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(appId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- Collection: /admins/{userId} ---
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && existing().uid is string;
+      allow create, update: if isBootstrapAdmin() &&
+        isValidId(userId) &&
+        isValidAdminRecord(incoming(), userId) &&
+        incoming().grantedAt == request.time;
+      allow delete: if isBootstrapAdmin() && isValidId(userId);
+    }
+
+    // --- Collection: /apps/{appId} (Public-safe, NO PII) ---
+    match /apps/{appId} {
+      allow get: if isSignedIn() && isValidId(appId) && (
+        existing().status == 'approved' ||
+        existing().developerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        existing().status == 'approved' ||
+        existing().developerId == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerified() &&
+        isValidId(appId) &&
+        isValidApp(incoming()) &&
+        incoming().id == appId &&
+        incoming().developerId == request.auth.uid &&
+        incoming().downloadCount == 0 &&
+        incoming().ratingSum == 0 &&
+        incoming().ratingCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          // Action: Admin direct publish (bypasses review queue)
+          (isAdmin() && incoming().status in ['pending', 'approved']) ||
+          // Action: Developer submission (must start pending)
+          (isActiveDeveloper() &&
+            incoming().status == 'pending' &&
+            incoming().isOfficial == false &&
+            incoming().featured == false &&
+            incoming().reviewNote == '' &&
+            incoming().reviewedBy == '' &&
+            incoming().emailNotified == false
+          )
+        );
+
+      allow update: if isVerified() &&
+        isValidId(appId) &&
+        isValidApp(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().developerId == existing().developerId &&
+        incoming().createdAt == existing().createdAt && (
+          // Action: Admin review, status change, or full edit
+          (isAdmin() &&
+            incoming().updatedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'packageName', 'tagline', 'description', 'releaseNotes',
+              'category', 'version', 'minAndroid', 'sizeLabel', 'sizeBytes',
+              'apkUrl', 'apkFileName', 'iconType', 'iconPreset', 'iconColor',
+              'iconUrl', 'bannerUrl', 'developerName',
+              'status', 'isOfficial', 'featured',
+              'reviewNote', 'reviewedBy', 'emailNotified', 'updatedAt'
+            ])
+          ) ||
+          // Action: Admin rating aggregate adjustment when moderating another user's review
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount']) &&
+            incoming().ratingCount <= existing().ratingCount &&
+            incoming().ratingSum <= existing().ratingSum
+          ) ||
+          // Action: Developer edit/resubmit (locked once approved)
+          (existing().developerId == request.auth.uid &&
+            existing().status in ['pending', 'rejected'] &&
+            incoming().status == 'pending' &&
+            incoming().updatedAt == request.time &&
+            incoming().emailNotified == false &&
+            incoming().reviewNote == '' &&
+            incoming().reviewedBy == '' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'packageName', 'tagline', 'description', 'releaseNotes',
+              'category', 'version', 'minAndroid', 'sizeLabel', 'sizeBytes',
+              'apkUrl', 'apkFileName', 'iconType', 'iconPreset', 'iconColor',
+              'iconUrl', 'bannerUrl', 'developerName',
+              'status', 'reviewNote', 'reviewedBy', 'emailNotified', 'updatedAt'
+            ]) &&
+            isActiveDeveloper()
+          ) ||
+          // Action: Atomic download counter increment paired with freshly written receipt (anti-replay)
+          (existing().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount']) &&
+            incoming().downloadCount == existing().downloadCount + 1 &&
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/downloads/$(appId)) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/downloads/$(appId)).data.lastDownloadedAt == request.time &&
+            isActiveUser()
+          ) ||
+          // Action: Atomic review create aggregate update
+          (existing().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount']) &&
+            !exists(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            incoming().ratingCount == existing().ratingCount + 1 &&
+            incoming().ratingSum == existing().ratingSum + getAfter(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)).data.rating &&
+            isActiveUser()
+          ) ||
+          // Action: Atomic review edit aggregate update
+          (existing().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount']) &&
+            exists(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            incoming().ratingCount == existing().ratingCount &&
+            incoming().ratingSum == existing().ratingSum - get(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)).data.rating + getAfter(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)).data.rating &&
+            isActiveUser()
+          ) ||
+          // Action: Atomic review delete aggregate update
+          (existing().status == 'approved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingSum', 'ratingCount']) &&
+            exists(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            !existsAfter(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)) &&
+            incoming().ratingCount == existing().ratingCount - 1 &&
+            incoming().ratingSum == existing().ratingSum - get(/databases/$(database)/documents/apps/$(appId)/reviews/$(request.auth.uid)).data.rating &&
+            isActiveUser()
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(appId) && (
+        isAdmin() ||
+        (existing().developerId == request.auth.uid && existing().status in ['pending', 'rejected'] && isActiveDeveloper())
+      );
+
+      // Subcollection: /apps/{appId}/reviews/{reviewUserId}
+      match /reviews/{reviewUserId} {
+        allow get: if isSignedIn() && isValidId(appId) && isValidId(reviewUserId) && (
+          get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved' ||
+          get(/databases/$(database)/documents/apps/$(appId)).data.developerId == request.auth.uid ||
+          isAdmin()
+        );
+
+        allow list: if isSignedIn() && isValidId(appId) && existing().appId == appId && (
+          get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved' ||
+          get(/databases/$(database)/documents/apps/$(appId)).data.developerId == request.auth.uid ||
+          isAdmin()
+        );
+
+        allow create: if isVerified() &&
+          isValidId(appId) &&
+          isValidId(reviewUserId) &&
+          isOwner(reviewUserId) &&
+          isValidReview(incoming(), appId, reviewUserId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved' &&
+          isActiveUser();
+
+        allow update: if isVerified() &&
+          isValidId(appId) &&
+          isValidId(reviewUserId) &&
+          isOwner(reviewUserId) &&
+          isValidReview(incoming(), appId, reviewUserId) &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['username', 'rating', 'comment', 'updatedAt']) &&
+          get(/databases/$(database)/documents/apps/$(appId)).data.status == 'approved' &&
+          isActiveUser();
+
+        allow delete: if isVerified() && isValidId(appId) && isValidId(reviewUserId) && (
+          isOwner(reviewUserId) || isAdmin()
+        );
+      }
+    }
+
+    // --- Collection: /emailLogs/{logId} (Admin-only immutable audit log) ---
+    match /emailLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdmin() && existing().sentBy is string;
+      allow create: if isAdmin() &&
+        isValidId(logId) &&
+        isValidEmailLog(incoming()) &&
+        incoming().sentBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // --- Collection: /meta/{docId} ---
+    match /meta/{docId} {
+      allow get: if isAdmin() && isValidId(docId);
+      allow list: if false;
+      allow create: if isAdmin() &&
+        docId == 'seed' &&
+        isValidSeedSentinel(incoming()) &&
+        incoming().seededBy == request.auth.uid &&
+        incoming().seededAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
