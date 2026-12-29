@@ -1,18 +1,24 @@
+
 import type { AppCategory } from '../types';
 
+import logoImage from '../assets/images/emmanuel_tech_logo_1797604400847.jpg';
+import heroImage from '../assets/images/hero_store_banner_1797604402092.jpg';
+import productivityImage from '../assets/images/banner_productivity_apps_1797604401640.jpg';
+import gamesImage from '../assets/images/banner_games_showcase_1797604403572.jpg';
+import creativeImage from '../assets/images/banner_creative_tools_1797604403411.jpg';
+import studioImage from '../assets/images/banner_developer_studio_1797604403920.jpg';
+
+
+
 export const BRAND_ASSETS = {
-  logo: '/src/assets/images/emmanuel_tech_logo_1797604400847.jpg',
-
-  heroBanner: '/src/assets/images/hero_store_banner_1797604402092.jpg',
-
-  productivityBanner: '/src/assets/images/banner_productivity_apps_1797604401640.jpg',
-
-  gamesBanner: '/src/assets/images/banner_games_showcase_1797604403572.jpg',
-
-  creativeBanner: '/src/assets/images/banner_creative_tools_1797604403411.jpg',
-
-  developerStudio: '/src/assets/images/banner_developer_studio_1797604403920.jpg',
+  logo: logoImage,
+  heroBanner: heroImage,
+  productivityBanner: productivityImage,
+  gamesBanner: gamesImage,
+  creativeBanner: creativeImage,
+  developerStudio: studioImage,
 } as const;
+
 
 export const ICON_PRESETS = [
   { id: 'rocket', label: 'Launch' },
